@@ -136,3 +136,6 @@ recognition.log
 trainer.yml
 names.txt
 *.csv
+*.md
+*.txt
+!requirements.txt
