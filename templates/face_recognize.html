@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition - Attendance System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .recognition-log {
+            max-height: 400px;
+            overflow-y: auto;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+        }
+        .recognition-item {
+            padding: 10px;
+            margin-bottom: 8px;
+            background-color: white;
+            border-left: 4px solid #28a745;
+            border-radius: 4px;
+            animation: slideIn 0.3s ease-in;
+        }
+        .recognition-item.unknown {
+            border-left-color: #ffc107;
+        }
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        .toast-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1050;
+            max-width: 400px;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .status-badge.running {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .status-badge.stopped {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .stats-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+        .stats-number {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+        .stats-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-gradient sticky-top">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold" href="/">
+                <i class="bi bi-person-check-fill"></i> Attendance System
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">
+                            <i class="bi bi-house"></i> Dashboard
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card shadow-lg">
+                    <div class="card-header bg-success text-white text-center">
+                        <h3 class="mb-0"><i class="bi bi-eye-fill"></i> Face Recognition - Real-time Attendance</h3>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="text-center mb-4">
+                            <p class="text-muted">Start real-time face recognition for automatic attendance marking</p>
+                            <div id="systemStatus">
+                                <span class="status-badge stopped">
+                                    <i class="bi bi-circle-fill"></i> Stopped
+                                </span>
+                            </div>
+                        </div>
+
+                        <div id="recognitionStart">
+                            <div class="text-center mb-4">
+                                <i class="bi bi-camera-video-fill text-success" style="font-size: 4rem;"></i>
+                            </div>
+                            <div class="alert alert-success">
+                                <i class="bi bi-info-circle"></i>
+                                <strong>Ready to start:</strong>
+                                <ul class="mb-0 mt-2">
+                                    <li>Camera will open in a separate window</li>
+                                    <li>Face detection runs continuously</li>
+                                    <li>Recognized faces automatically mark attendance</li>
+                                    <li>Press 'ESC' in the camera window to stop</li>
+                                </ul>
+                            </div>
+                            <div class="text-center">
+                                <button class="btn btn-success btn-lg" onclick="startRecognition()">
+                                    <i class="bi bi-play-circle-fill"></i> Start Face Recognition
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="recognitionRunning" class="d-none">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="text-center mb-4">
+                                        <div class="spinner-border text-success" role="status">
+                                            <span class="visually-hidden">Running...</span>
+                                        </div>
+                                        <p class="mt-3 text-success fw-bold">
+                                            <span class="status-badge running">
+                                                <i class="bi bi-circle-fill"></i> Running
+                                            </span>
+                                        </p>
+                                    </div>
+                                    <div class="alert alert-info">
+                                        <i class="bi bi-exclamation-triangle"></i>
+                                        <strong>Camera Window:</strong> A separate window should have opened with the camera feed.
+                                        If you don't see it, check if it opened behind other windows.
+                                    </div>
+                                    <div class="text-center">
+                                        <a href="/" class="btn btn-primary btn-sm me-2">
+                                            <i class="bi bi-house"></i> Dashboard
+                                        </a>
+                                        <button class="btn btn-danger btn-sm" onclick="stopRecognition()">
+                                            <i class="bi bi-stop-circle-fill"></i> Stop
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <h5 class="mb-3">
+                                        <i class="bi bi-clock-history"></i> Recognition Log
+                                    </h5>
+                                    <div class="recognition-log" id="recognitionLog">
+                                        <p class="text-muted text-center">Waiting for faces...</p>
+                                    </div>
+                                    <div class="stats-box text-center mt-3">
+                                        <div class="stats-label">Recognized This Session</div>
+                                        <div class="stats-number" id="recognitionCount">0</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="recognitionStopped" class="d-none">
+                            <div class="text-center">
+                                <i class="bi bi-stop-circle-fill text-secondary" style="font-size: 4rem;"></i>
+                                <h4 class="mt-3 text-secondary">Recognition Stopped</h4>
+                                <p class="text-muted">Face recognition has been stopped.</p>
+                                <p class="text-success fw-bold">
+                                    <i class="bi bi-check-circle"></i> Attendance marked for 
+                                    <span id="stoppedCount">0</span> person(s) this session
+                                </p>
+                                <button class="btn btn-success btn-lg" onclick="restartRecognition()">
+                                    <i class="bi bi-arrow-clockwise"></i> Start Again
+                                </button>
+                                <a href="/" class="btn btn-primary btn-lg ms-2">
+                                    <i class="bi bi-house"></i> Return to Dashboard
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-notification"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let recognitionActive = false;
+        let recognedPeople = new Set();
+        let recognitionLog = [];
+        const MAX_LOG_ITEMS = 50;
+
+        function showToast(message, type = 'success') {
+            const toastHTML = `
+                <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                    <i class="bi bi-${type === 'success' ? 'check-circle' : type === 'warning' ? 'exclamation-circle' : 'info-circle'}"></i>
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            
+            const container = document.getElementById('toastContainer');
+            const toastEl = document.createElement('div');
+            toastEl.innerHTML = toastHTML;
+            container.appendChild(toastEl);
+            
+            setTimeout(() => {
+                toastEl.remove();
+            }, 5000);
+        }
+
+        function addToLog(name, time, confidence = null) {
+            const timestamp = new Date(time).toLocaleTimeString();
+            
+            let logHTML = `
+                <div class="recognition-item ${name === 'Unknown' ? 'unknown' : ''}">
+                    <strong>${name}</strong>
+                    <small class="text-muted d-block">${timestamp}</small>`;
+            
+            if (confidence !== null) {
+                logHTML += `<small class="text-secondary">Confidence: ${(confidence * 100).toFixed(0)}%</small>`;
+            }
+            logHTML += `</div>`;
+            
+            recognitionLog.unshift(logHTML);
+            if (recognitionLog.length > MAX_LOG_ITEMS) {
+                recognitionLog.pop();
+            }
+            
+            const logElement = document.getElementById('recognitionLog');
+            logElement.innerHTML = recognitionLog.join('');
+        }
+
+        function pollRecognitionStatus() {
+            if (!recognitionActive) return;
+            
+            // In a real implementation, you would poll the server for recognition events
+            // For now, we'll just keep the UI running
+            setTimeout(pollRecognitionStatus, 1000);
+        }
+
+        function startRecognition() {
+            // Hide start, show running
+            document.getElementById('recognitionStart').classList.add('d-none');
+            document.getElementById('recognitionRunning').classList.remove('d-none');
+            document.getElementById('recognitionStopped').classList.add('d-none');
+
+            recognitionActive = true;
+            recognedPeople.clear();
+            recognitionLog = [];
+            document.getElementById('recognitionLog').innerHTML = '<p class="text-muted text-center">Waiting for faces...</p>';
+            document.getElementById('recognitionCount').textContent = '0';
+            document.getElementById('systemStatus').innerHTML = '<span class="status-badge running"><i class="bi bi-circle-fill"></i> Running</span>';
+
+            // Start recognition
+            fetch('/api/start-face-recognition')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    console.log('Face recognition started');
+                    showToast('Face recognition started successfully', 'success');
+                    addToLog('System', new Date(), null);
+                    addToLog('Recognition started', new Date(), null);
+                    pollRecognitionStatus();
+                } else {
+                    alert('Failed to start recognition: ' + data.message);
+                    document.getElementById('recognitionRunning').classList.add('d-none');
+                    document.getElementById('recognitionStart').classList.remove('d-none');
+                    recognitionActive = false;
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to start recognition. Make sure the Flask server is running on port 5000');
+                document.getElementById('recognitionRunning').classList.add('d-none');
+                document.getElementById('recognitionStart').classList.remove('d-none');
+                recognitionActive = false;
+            });
+        }
+
+        function stopRecognition() {
+            recognitionActive = false;
+            document.getElementById('recognitionRunning').classList.add('d-none');
+            document.getElementById('recognitionStopped').classList.remove('d-none');
+            document.getElementById('stoppedCount').textContent = recognedPeople.size;
+            document.getElementById('systemStatus').innerHTML = '<span class="status-badge stopped"><i class="bi bi-circle-fill"></i> Stopped</span>';
+            showToast(`Recognition stopped. Marked attendance for ${recognedPeople.size} person(s)`, 'info');
+        }
+
+        function restartRecognition() {
+            document.getElementById('recognitionStopped').classList.add('d-none');
+            document.getElementById('recognitionStart').classList.remove('d-none');
+            startRecognition();
+        }
+
+        // Listen for Server-Sent Events to update recognition in real-time
+        // This would be implemented if you want live updates without polling
+    </script>
+</body>
+</html>
